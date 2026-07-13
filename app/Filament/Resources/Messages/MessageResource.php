@@ -24,6 +24,8 @@ use Filament\Notifications\Notification;
 
 class MessageResource extends Resource
 {
+
+// mengambil data dari tabel messages
     protected static ?string $model = Message::class;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chat-bubble-left-right';
@@ -46,6 +48,7 @@ class MessageResource extends Resource
         return 'danger';
     }
 
+    // box pesan akun
     public static function form(Schema $schema): Schema
     {
         return $schema->schema([
@@ -72,12 +75,14 @@ class MessageResource extends Resource
         ]);
     }
 
+    // box unified message
     public static function table(Table $table): Table
     {
     return $table
         ->columns([
 
-            Tables\Columns\TextColumn::make('socialAccount.username')
+            // satu sistem bisa mengelola banyak akun sosial.
+            TextColumn::make('socialAccount.username')
                 ->label('Masuk ke Akun')
                 ->badge()
                 ->sortable()
@@ -293,6 +298,7 @@ class MessageResource extends Resource
         ];
     }
 
+    // Saat mengambil data pesan, langsung ikut mengambil akun sosialnya.
     public static function getEloquentQuery(): Builder
 {
     return parent::getEloquentQuery()

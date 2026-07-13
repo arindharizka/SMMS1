@@ -39,6 +39,7 @@ class UnifiedInboxPage extends Page
     |--------------------------------------------------------------------------
     */
 
+    // MENAMPILKAN JUMLAH PESAN BELUM DIBACA
     public static function getNavigationBadge(): ?string
     {
         $count = Message::where('is_read', false)->count();
@@ -59,6 +60,7 @@ class UnifiedInboxPage extends Page
     |--------------------------------------------------------------------------
     */
 
+    // mengambil seluruh pesan beserta akun sosial dan riwayat balasan.
     public function getMessages(): \Illuminate\Database\Eloquent\Collection
     {
         $query = Message::with([
@@ -107,6 +109,7 @@ class UnifiedInboxPage extends Page
     |--------------------------------------------------------------------------
     */
 
+    // Menampilkan isi percakapan beserta seluruh balasan.
     public function getSelected(): ?Message
     {
         if (!$this->selectedId) {
@@ -136,6 +139,7 @@ class UnifiedInboxPage extends Page
     |--------------------------------------------------------------------------
     */
 
+    // Menampilkan pesan berdasarkan kategori yang dipilih.
     public function setFilter(string $filter): void
     {
         $this->filter = $filter;
@@ -149,6 +153,7 @@ class UnifiedInboxPage extends Page
     |--------------------------------------------------------------------------
     */
 
+    // Mengirim balasan ke Facebook atau Instagram melalui Graph API, kemudian menyimpan riwayat balasan ke database.
     public function sendReply(
     InstagramService $ig,
     FacebookService $fb
