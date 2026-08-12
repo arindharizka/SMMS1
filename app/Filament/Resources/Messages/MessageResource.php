@@ -207,6 +207,8 @@ class MessageResource extends Resource
 
     \Log::info('FB SEND RESULT', $result);
 
+    dd($result);   // <-- tambahkan ini sementara
+
     if (isset($result['error'])) {
         throw new \Exception(
             $result['error']['message']

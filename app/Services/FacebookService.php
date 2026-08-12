@@ -14,10 +14,10 @@ class FacebookService
     public function __construct()
     {
         $this->version =
-            config(
-                'services.facebook.graph_version',
+            SettingService::get(
+                'facebook_graph_version',
                 'v22.0'
-            );
+                );
 
         $this->baseUrl =
             'https://graph.facebook.com/'
@@ -33,7 +33,7 @@ class FacebookService
     |--------------------------------------------------------------------------
     */
 
-    public function getLoginUrl(): string
+    public function getOAuthUrl(): string
 {
     $state = bin2hex(random_bytes(16));
 
@@ -49,28 +49,31 @@ class FacebookService
         'pages_read_engagement',
         'pages_manage_metadata',
         'pages_manage_posts',
+        'pages_messaging',
+        'read_insights',          // required for /{page-id}/insights
 
         // Instagram
         'instagram_basic',
         'instagram_content_publish',
         'instagram_manage_comments',
         'instagram_manage_messages',
+        'instagram_manage_insights',
 
         // Optional
         'business_management',
 
         // Default
-        'public_profile'
+        'public_profile',
     ];
 
 
     $params = [
 
         'client_id' =>
-            config('services.facebook.app_id'),
+            SettingService::get('facebook_app_id'),
 
         'redirect_uri' =>
-            config('services.instagram.callback_url'),
+            SettingService::get('instagram_callback_url'),
 
         'scope' =>
             implode(',', $scopes),
@@ -132,15 +135,11 @@ class FacebookService
 
             ?
 
-            config(
-                'services.instagram.callback_url'
-            )
+            SettingService::get('instagram_callback_url')
 
             :
 
-            config(
-                'services.facebook.callback_url'
-            );
+            SettingService::get('facebook_callback_url');
 
 
         $response =
@@ -151,14 +150,10 @@ class FacebookService
                 [
 
                     'client_id' =>
-                        config(
-                            'services.facebook.app_id'
-                        ),
+                        SettingService::get('facebook_app_id'),
 
                     'client_secret' =>
-                        config(
-                            'services.facebook.app_secret'
-                        ),
+                        SettingService::get('facebook_app_secret'),
 
                     'redirect_uri' =>
                         $redirectUri,
@@ -201,14 +196,10 @@ class FacebookService
                         'fb_exchange_token',
 
                     'client_id' =>
-                        config(
-                            'services.facebook.app_id'
-                        ),
+                        SettingService::get('facebook_app_id'),
 
                     'client_secret' =>
-                        config(
-                            'services.facebook.app_secret'
-                        ),
+                        SettingService::get('facebook_app_secret'),
 
                     'fb_exchange_token' =>
                         $token
@@ -249,19 +240,14 @@ class FacebookService
 
                     'access_token' =>
 
-                        config(
-                            'services.facebook.app_id'
-                        )
-
-                        .
+                        SettingService::get('facebook_app_id'),
 
                         '|'
 
                         .
 
-                        config(
-                            'services.facebook.app_secret'
-                        )
+                        SettingService::get('facebook_app_secret'),
+
 
                 ]
 
@@ -416,6 +402,202 @@ class FacebookService
         }
     }
 
+    /*
+    |--------------------------------------------------------------------------
+    | FETCH COMMENTS ON A POST
+    |--------------------------------------------------------------------------
+    */
+
+    public function fetchComments(SocialAccount $account, string $postId): array
+    {
+        try {
+            $response = Http::get(
+                $this->baseUrl . '/' . $postId . '/comments',
+                [
+                    'fields'       => 'id,message,from,created_time,like_count',
+                    'access_token' => $account->access_token,
+                ]
+            );
+
+            Log::info('FB FETCH COMMENTS', ['post_id' => $postId, 'data' => $response->json()]);
+
+            return $response->json('data', []);
+        } catch (\Exception $e) {
+            Log::error('FB fetchComments [' . $postId . ']: ' . $e->getMessage());
+            return [];
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | REPLY TO COMMENT
+    |--------------------------------------------------------------------------
+    */
+
+    public function replyComment(
+        SocialAccount $account,
+        string $commentId,
+        string $message
+    ): array {
+        try {
+            $response = Http::asForm()->post(
+                $this->baseUrl . "/{$commentId}/comments",
+                [
+                    'message'      => $message,
+                    'access_token' => $account->access_token,
+                ]
+            );
+
+            Log::info('FB REPLY COMMENT', $response->json());
+
+            return $response->json();
+        } catch (\Exception $e) {
+            Log::error('FB REPLY ERROR: ' . $e->getMessage());
+            return ['error' => ['message' => $e->getMessage()]];
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | METRICS — PER POST
+    |--------------------------------------------------------------------------
+    */
+
+    public function fetchPostEngagement(
+    SocialAccount $account,
+    string $postId
+): array {
+
+    try {
+
+        $response = Http::get(
+            $this->baseUrl.'/'.$postId,
+            [
+                'fields' =>
+                    'id,reactions.summary(total_count),comments.summary(true),shares',
+
+                'access_token' =>
+                    $account->access_token,
+            ]
+        );
+
+
+        $data = $response->json();
+        Log::info('RAW FB ENGAGEMENT', $data);
+
+
+        Log::info('FB POST ENGAGEMENT', [
+            'post_id' => $postId,
+            'data' => $data
+        ]);
+
+
+        if (isset($data['error'])) {
+
+            Log::warning(
+                'FB ENGAGEMENT ERROR',
+                $data['error']
+            );
+
+            return [];
+        }
+
+
+        return [
+
+            'likes' =>
+                $data['reactions']['summary']['total_count'] ?? 0,
+
+
+            'comments' =>
+                $data['comments']['summary']['total_count'] ?? 0,
+
+
+            'shares' =>
+                $data['shares']['count'] ?? 0,
+
+        ];
+
+
+    } catch (\Exception $e) {
+
+
+        Log::error(
+            'FB fetchPostEngagement: '.$e->getMessage()
+        );
+
+
+        return [];
+    }
+}
+    /*
+    |--------------------------------------------------------------------------
+    | METRICS — LEVEL PAGE
+    |--------------------------------------------------------------------------
+    */
+
+    public function fetchPageInsights(SocialAccount $account): array
+    {
+        try {
+            // page_post_engagements was deprecated in v18.0.
+            // page_impressions and page_impressions_unique require the read_insights OAuth scope.
+            // since/until are required for day-period metrics in v22.0.
+            $response = Http::get($this->baseUrl . '/' . $account->account_id . '/insights', [
+                'metric'       => 'page_impressions,page_impressions_unique,page_fans',
+                'period'       => 'day',
+                'since'        => now()->subDay()->startOfDay()->timestamp,
+                'until'        => now()->endOfDay()->timestamp,
+                'access_token' => $account->access_token,
+            ]);
+
+            $json = $response->json();
+
+            if (isset($json['error'])) {
+                Log::warning('FB Page Insights error', ['account' => $account->username, 'error' => $json['error']]);
+                return [];
+            }
+
+            Log::info('FB Page Insights', ['account' => $account->username, 'data' => $json]);
+
+            return $json['data'] ?? [];
+        } catch (\Exception $e) {
+            Log::error('FB fetchPageInsights: ' . $e->getMessage());
+            return [];
+        }
+    }
+    /*
+    |--------------------------------------------------------------------------
+    | SEND DM (Messenger)
+    |--------------------------------------------------------------------------
+    */
+
+    public function sendMessage(string $recipientId, string $text, string $pageToken): array
+    {
+        try {
+            $response = Http::post(
+                $this->baseUrl . '/me/messages',
+                [
+                    'recipient'    => ['id' => $recipientId],
+                    'message'      => ['text' => $text],
+                    'access_token' => $pageToken,
+                ]
+            );
+
+            Log::info('FB SEND MESSAGE', $response->json());
+
+            return $response->json();
+        } catch (\Exception $e) {
+            Log::error('FB SEND MESSAGE ERROR: ' . $e->getMessage());
+            return ['error' => ['message' => $e->getMessage()]];
+        }
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | CONVERSATIONS
+    |--------------------------------------------------------------------------
+    */
+
         public function fetchConversations($account): array
 {
     try {
@@ -494,39 +676,6 @@ public function publishPhoto(
         'FB PHOTO RESPONSE',
         $response->json()
     );
-
-    return $response->json();
-}
-
-public function sendMessage(
-    string $recipientId,
-    string $message,
-    string $token
-): array {
-
-    $response = Http::post(
-        $this->baseUrl . '/me/messages',
-        [
-            'recipient' => [
-                'id' => $recipientId,
-            ],
-
-            'message' => [
-                'text' => $message,
-            ],
-
-            'messaging_type' => 'RESPONSE',
-
-            'access_token' => $token,
-        ]
-    );
-
-    if (config('app.debug')) {
-    Log::info('FB SEND MESSAGE', [
-    'recipient' => $recipientId,
-    'response' => $response->json(),
-]);
-    }
 
     return $response->json();
 }

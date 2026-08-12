@@ -759,7 +759,8 @@ return [
             foreach ($allMedia as $mediaItem) {
                 $media    = str_replace('storage/', '', $mediaItem);
                 $filePath = public_path('storage/' . $media);
-                $upload   = $cloudinary->uploadApi()->upload($filePath, ['resource_type' => 'image']);
+
+                $upload = $cloudinary->uploadApi()->upload($filePath, ['resource_type' => 'image']);
 
                 $photoRes = Http::post("https://graph.facebook.com/v22.0/{$pageId}/photos", [
                     'url'          => $upload['secure_url'],
@@ -1505,5 +1506,16 @@ if (in_array('facebook', $platforms)) {
             'edit' => Pages\EditPost::route('/{record}/edit'),
 
         ];
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | EAGER LOAD
+    |--------------------------------------------------------------------------
+    */
+
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()->with('publishResults.socialAccount');
     }
 }

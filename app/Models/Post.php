@@ -92,10 +92,18 @@ class Post extends Model
             'post_social_accounts',
             'post_id',
             'social_account_id'
-        )->withPivot([
+        )
+        ->using(PostSocialAccount::class)
+        ->withPivot([
             'platform_post_id',
             'post_url',
         ]);
+    }
+
+    // Direct hasMany on the pivot rows — query publish results without going through SocialAccount
+    public function publishResults()
+    {
+        return $this->hasMany(PostSocialAccount::class, 'post_id');
     }
 
     public function postMedia()
