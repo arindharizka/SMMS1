@@ -37,10 +37,10 @@ class SocialAuthController extends Controller
         );
     }
 
+    // Menerima authorization code
     public function handleFacebookCallback(
         Request $request
     ): RedirectResponse {
-        dd('MASUK HANDLE FACEBOOK CALLBACK');
 
         Log::info('=== FACEBOOK CALLBACK ===');
         Log::info($request->all());
@@ -96,14 +96,13 @@ class SocialAuthController extends Controller
                 );
             }
 
+            // Mengambil seluruh Facebook Page yang dipilih administrator melalui Graph API.
             $pages = $this->facebookService->getPages(
     $longToken['access_token']
 );
 
-dd($pages);
-
             foreach ($pages as $page) {
-
+                // Menyimpan informasi Facebook Page beserta Page Access Token ke database.
                 SocialAccount::updateOrCreate(
 
                     [
@@ -167,11 +166,11 @@ dd($pages);
     */
 
     public function redirectToInstagram(): RedirectResponse
-    {
-        return redirect(
-            $this->ig->getOAuthUrl()
-        );
-    }
+{
+    return redirect()->away(
+        $this->facebookService->getOAuthUrl()
+    );
+}
 
     public function handleInstagramCallback(
         Request $request
@@ -281,6 +280,7 @@ dd($pages);
         $igId =
             $page['instagram_business_account']['id'];
 
+        // Mengambil detail akun Instagram Business menggunakan Graph API berdasarkan Instagram Business ID.
         $igInfo = Http::get(
 
             "https://graph.facebook.com/v22.0/{$igId}",
@@ -350,7 +350,7 @@ dd($pages);
     }
 /*
 |--------------------------------------------------------------------------
-| SIMPAN AKUN DARI PAGES (FB + IG)
+| Menyimpan data Facebook Page dan Instagram Business secara otomatis dari hasil Graph API.
 |--------------------------------------------------------------------------
 */
 

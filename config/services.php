@@ -48,49 +48,27 @@ return [
     */
 
     'facebook' => [
+    'app_id' => env('FACEBOOK_APP_ID'),
+    'app_secret' => env('FACEBOOK_APP_SECRET'),
 
-        'app_id' =>
+    'client_id' => env('FACEBOOK_CLIENT_ID'),
+    'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
 
-            env(
-                'FACEBOOK_APP_ID'
-            ),
+    'callback_url' => env('FACEBOOK_CALLBACK_URL'),
+    'redirect_uri' => env('FACEBOOK_REDIRECT_URI'),
 
-        'app_secret' =>
+    'graph_version' => env(
+        'FACEBOOK_GRAPH_VERSION',
+        'v22.0'
+    ),
+],
 
-            env(
-                'FACEBOOK_APP_SECRET'
-            ),
+'instagram' => [
+    'client_id' => env('INSTAGRAM_CLIENT_ID'),
+    'client_secret' => env('INSTAGRAM_CLIENT_SECRET'),
 
-        'callback_url' =>
-
-            env(
-                'FACEBOOK_CALLBACK_URL'
-            ),
-
-        'graph_version' =>
-
-            env(
-                'FACEBOOK_GRAPH_VERSION',
-                'v22.0'
-            ),
-
-    ],
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | INSTAGRAM
-    |--------------------------------------------------------------------------
-    */
-
-    'instagram' => [
-
-        'callback_url' =>
-
-            env(
-                'INSTAGRAM_CALLBACK_URL'
-            ),
-
-    ],
+    'callback_url' => env('INSTAGRAM_CALLBACK_URL'),
+    'redirect_uri' => env('INSTAGRAM_REDIRECT_URI'),
+],
 
 ];

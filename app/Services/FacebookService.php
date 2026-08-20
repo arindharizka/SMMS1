@@ -69,11 +69,9 @@ class FacebookService
 
     $params = [
 
-        'client_id' =>
-            SettingService::get('facebook_app_id'),
+        'client_id' => config('services.facebook.client_id'),
 
-        'redirect_uri' =>
-            SettingService::get('instagram_callback_url'),
+        'redirect_uri' => config('services.facebook.redirect_uri'),
 
         'scope' =>
             implode(',', $scopes),
